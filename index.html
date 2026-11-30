@@ -1,0 +1,579 @@
+<title>Dizainerės archyvas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;800&family=Inter:wght@400;500;600&family=Caveat:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one fixed WebGL space under a thin, square editorial frame (meta row, rules, greeting band).
+   All interface text is handwritten in blue fountain-pen ink; the work cards keep their own type.
+   Every work is a plane; the planes morph between Ring, Sphere and Cylinder, spin on wheel/drag,
+   and a hovered plane slides out in colour. A client opens into a full-page sheet with a horizontal strip of works. */
+:root{
+  color-scheme:light;
+  --bg:#FBFBF8; --ink:#1F35A5; --muted:#5C67A8; --line:rgba(31,53,165,.24); --hl:#1F35A5; --wash:rgba(251,251,248,.9);
+  --pen:"Caveat","Bradley Hand","Segoe Print",cursive;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --text:"Inter","Helvetica Neue",Arial,sans-serif;
+  --hh:200px; --fh:48px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111213; --ink:#F4F2EC; --muted:#A8A7A1; --line:rgba(244,242,236,.22); --hl:#F4F2EC; --wash:rgba(17,18,19,.9); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111213; --ink:#F4F2EC; --muted:#A8A7A1; --line:rgba(244,242,236,.22); --hl:#F4F2EC; --wash:rgba(17,18,19,.9); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--pen);font-size:20px;font-weight:500;line-height:1.25;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:1.5px solid var(--hl);outline-offset:3px}
+.muted{color:var(--muted)}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:0}
+#gl.hovering{cursor:none}
+
+/* frame */
+.top{position:fixed;z-index:5;top:0;left:0;right:0;pointer-events:none;padding-top:env(safe-area-inset-top,0px)}
+.top .meta,.top .meta *{pointer-events:auto}
+.meta{font-size:22px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:16px;align-items:baseline;padding-block:12px 10px}
+.meta .name{font-weight:700;justify-self:start}
+.meta .end{justify-self:end}
+.meta button[aria-pressed="false"],.modes button[aria-pressed="false"]{color:var(--muted)}
+.meta button[aria-pressed="true"],.modes button[aria-pressed="true"]{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.meta button:hover,.modes button:hover{color:var(--ink)}
+.rule{border:0;border-top:1px solid var(--line);margin:0}
+.band{padding-block:clamp(14px,2.4vw,30px)}
+.band h1{font-family:var(--pen);font-weight:600;font-size:clamp(52px,7.4vw,132px);line-height:.92;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.band h1 span{color:var(--muted)}
+.sub{display:flex;justify-content:space-between;gap:16px;padding-block:8px}
+
+.bottom{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);pointer-events:none}
+.bottom .modes{pointer-events:auto}
+.bottom .end{justify-self:end}
+.modes{white-space:nowrap;font-size:23px}
+
+/* hover label + cursor */
+.label{position:fixed;z-index:6;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .2s;display:grid;gap:2px;padding:8px 10px;background:var(--wash);backdrop-filter:blur(8px);border:1px solid var(--line);max-width:260px}
+.label b{font-weight:700;font-size:25px;line-height:1}
+.dot{position:fixed;z-index:7;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--ink);pointer-events:none;opacity:0;
+  display:grid;place-items:center;color:var(--bg);font-size:19px;font-weight:600;
+  transition:width .25s,height .25s,margin .25s,opacity .2s}
+.dot span{opacity:0;transition:opacity .2s}
+.dot.big{width:64px;height:64px;margin:-32px 0 0 -32px}
+.dot.big span{opacity:1}
+
+/* contact */
+.contact{position:fixed;z-index:20;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 40px);width:min(300px,calc(100vw - 32px));
+  padding:16px;background:var(--bg);border:1px solid var(--line);display:grid;gap:6px}
+.contact .mail{font-weight:700;font-size:28px;user-select:all;word-break:break-all}
+
+/* list view */
+.list{position:fixed;z-index:4;left:0;right:0;top:var(--hh);bottom:0;overflow:auto;background:var(--bg);padding-bottom:40px}
+.list ol{list-style:none;margin:0;padding:0}
+.lrow{display:grid;grid-template-columns:60px minmax(0,1fr) minmax(0,.8fr) 80px 70px;gap:16px;align-items:baseline;width:100%;text-align:left;padding-block:14px;border-bottom:1px solid var(--line);transition:padding .25s,color .2s}
+.lrow .nm{font-weight:600;font-size:clamp(36px,4.6vw,70px);line-height:.95;min-width:0}
+.lrow .n,.lrow .y,.lrow .c{font-variant-numeric:tabular-nums;color:var(--muted)}
+.lrow .c{text-align:right}
+.lrow:hover,.lrow:focus-visible{padding-left:14px}
+.list ol:hover .lrow:not(:hover) .nm{color:var(--muted)}
+.peek{position:fixed;z-index:6;left:0;top:0;width:220px;pointer-events:none;opacity:0;transition:opacity .2s}
+.peek img{display:block;width:100%;height:auto}
+
+/* detail */
+.detail{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 40px)}
+.d-meta{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:16px;align-items:baseline;padding-block:calc(env(safe-area-inset-top,0px) + 12px) 10px;position:sticky;top:0;background:var(--bg);z-index:2}
+.d-meta > *{justify-self:start}
+.d-meta .end{justify-self:end}
+.d-meta .end button{color:var(--muted)}.d-meta .end button:hover{color:var(--ink)}
+.d-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,380px);gap:clamp(20px,4vw,64px);align-items:start;padding-block:clamp(18px,3vw,36px)}
+.d-name{font-weight:600;font-size:clamp(68px,11vw,190px);line-height:.85;letter-spacing:-.01em;margin:0;text-wrap:balance;min-width:0}
+.d-box{border:1.5px solid var(--ink);padding:18px 20px;display:grid;gap:14px}
+.d-box dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0}
+.d-box dt{color:var(--muted)}.d-box dd{margin:0;font-weight:600}
+.d-box p{margin:0;font-size:23px;line-height:1.2}
+.d-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:16px;margin:0;padding-block:12px}
+.d-facts dt{color:var(--muted);margin-bottom:2px}.d-facts dd{margin:0;font-weight:600}
+.d-facts p{margin:0;font-size:23px;font-weight:500;line-height:1.25;max-width:40ch}
+.strip{display:flex;gap:20px;overflow-x:auto;padding-block:28px 12px;scrollbar-width:thin;cursor:grab}
+.strip.dragging{cursor:grabbing}
+.strip figure{margin:0;flex:none;display:grid;gap:8px}
+.strip img,.strip video{display:block;height:clamp(240px,54vh,620px);width:auto;max-width:none;user-select:none;-webkit-user-drag:none}
+.strip video{background:#000}
+.strip .set{display:flex;gap:6px}
+.strip figcaption{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.strip figcaption b{font-weight:700;font-size:23px}
+
+.fallback{margin:0;padding-block:14px;border-bottom:1px solid var(--line);color:var(--muted)}
+body.listview .bottom{display:none}
+
+@media (max-width:760px){
+  .meta{grid-template-columns:1fr auto auto;gap:12px}
+  .meta .clock,.meta .themes{display:none}
+  .sub .hint{display:none}
+  .bottom{grid-template-columns:1fr}
+  .bottom .start,.bottom .end{display:none}
+  .bottom .modes{justify-self:center}
+  .lrow{grid-template-columns:36px minmax(0,1fr) 60px}
+  .lrow .cats,.lrow .y{display:none}
+  .d-meta{grid-template-columns:1fr auto}
+  .d-meta .mid{display:none}
+  .d-head{grid-template-columns:1fr}
+  .strip{flex-direction:column;overflow:visible;cursor:auto}
+  .strip img,.strip video{height:auto;width:100%;max-width:100%}
+  .strip .set{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header class="top" id="top">
+  <div class="meta gut">
+    <button class="name" id="home" type="button">Gabrielė Butvydaitė</button>
+    <div class="views" role="group" aria-label="Vaizdas"><button type="button" data-view="space" aria-pressed="true">erdvė</button>, <button type="button" data-view="list" aria-pressed="false">sąrašas</button>, <button type="button" id="navVideo">video</button></div>
+    <div class="themes" role="group" aria-label="Tema"><button type="button" data-set-theme="light" aria-pressed="true">šviesi</button> / <button type="button" data-set-theme="dark" aria-pressed="false">tamsi</button></div>
+    <div class="clock" id="clock">Vilnius --:--</div>
+    <button class="end" id="contactBtn" type="button" aria-expanded="false">kontaktai</button>
+  </div>
+  <hr class="rule">
+  <div class="band gut"><h1>labas!</h1></div>
+  <hr class="rule">
+  <div class="sub gut"><span id="stats"></span><span class="hint muted">tempk, slink, užvesk ant darbo</span></div>
+  <hr class="rule">
+</header>
+
+<div class="contact" id="contact" hidden>
+  <span class="muted">rašyk:</span>
+  <span class="mail">gbutvydaite@gmail.com</span>
+  <span class="muted">Atsakau per dvi darbo dienas.</span>
+</div>
+
+<footer class="bottom gut" id="bottom">
+  <span class="start muted">tempk arba slink, kad suktum</span>
+  <div class="modes" id="modes" role="group" aria-label="Išdėstymas">
+    <button type="button" data-mode="ring" aria-pressed="true">žiedas</button>,
+    <button type="button" data-mode="sphere" aria-pressed="false">sfera</button>,
+    <button type="button" data-mode="cylinder" aria-pressed="false">cilindras</button>
+  </div>
+  <span class="end muted">© 2026 Gabrielė Butvydaitė</span>
+</footer>
+
+<div class="label" id="label" aria-hidden="true"></div>
+<div class="dot" id="dot" aria-hidden="true"><span>atverti</span></div>
+
+<section class="list gut" id="list" hidden aria-label="Klientų sąrašas"><p class="fallback" id="fallback" hidden>Šioje naršyklėje 3D erdvė nepasileido, todėl rodomas sąrašas.</p><ol id="rows"></ol></section>
+<div class="peek" id="peek" aria-hidden="true"><img id="peekImg" alt=""></div>
+
+<div class="detail" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="d-title"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ===== Turinys: pakeisk savo klientais ir darbais =====
+   Kiekvienas darbas: t – pavadinimas, k – kategorija, d – formatas, a – kraštinių santykis (plotis / aukštis),
+   img – nuotraukos adresas (kol jo nėra, piešiamas laikinas paveikslėlis). */
+const PAL={canvas:"#FBFBF8",mist:"#DBE3E9",corn:"#6AA6DA",pear:"#E1E5AC",black:"#000000"};
+const CATS={branding:"Branding",pakuotes:"Pakuotės",motion:"Motion",spauda:"Spauda",social:"Socialiniai"};
+const CLIENTS=[
+  {id:"ugnius",cover:true,name:"Ugnius + Architektai",field:"Architektūros studija",year:"2026",cats:["branding","social"],a:"corn",b:"black",
+   about:"Juodai baltos filosofijos brandingas architektūros studijai, paremtas principu „mažiau triukšmo, daugiau architektūros“. Stilistiką kuriau taip, kad pagrindinis dėmesys tektų patiems objektams: komunikacijos pagrindą sudaro kokybiška architektūros fotografija, o tipografija ir informacija lieka minimalios, aiškios ir tikslios.",
+   works:[{t:"Viršelis",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-1.jpg"},
+     {t:"Pagrindinė mintis",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-2.jpg"},
+     {t:"Pagrindinė taisyklė",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-3.jpg"},
+     {t:"Logotipas ir apsaugos zona",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-4.jpg"},
+     {t:"Logotipo spalvos",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-5.jpg"},
+     {t:"Horizontalus logotipas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-6.jpg"},
+     {t:"Netinkamas naudojimas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-7.jpg"},
+     {t:"Spalvų paletė",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-8.jpg"},
+     {t:"Tipografija",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-9.jpg"},
+     {t:"Vizualinė nuotaika",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-10.jpg"},
+     {t:"Soc. tinklų įvaizdis",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-11.jpg"},
+     {t:"Darbo skelbimai",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-12.jpg"},
+     {t:"Pabaiga",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/ugnius-13.jpg"}]},
+  {id:"noage",name:"NoAGE",field:"Maisto papildai",year:"2026",cats:["social"],a:"black",b:"pear",
+   about:"Socialinių tinklų vizualai maisto papildų prekės ženklui NoAGE: produktų pristatymai, sezoninės kampanijos ir prenumeratos pasiūlymai.",
+   works:[{t:"4 aktyviosios medžiagos",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-1.jpg"},
+     {t:"Pavasario energija",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-2.jpg"},
+     {t:"Prenumeratos pasiūlymas",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-3.jpg"},
+     {t:"Peruvinės pipirnės ekstraktas",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-4.jpg"},
+     {t:"Refill prenumerata",k:"Socialiniai",d:"1080 × 1350",a:.8,img:"img/noage-5.jpg"},
+     {t:"Nuolaidų savaitė −25 %",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-6.jpg"},
+     {t:"9 mėn. prenumerata",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-7.jpg"},
+     {t:"9 mėn. prenumerata, reklama",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-8.jpg"},
+     {t:"Rūpinimasis savimi",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-9.jpg"},
+     {t:"Valentino nuolaida −14 %",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/noage-10.jpg"}]},
+  {id:"kis",name:"KIS",field:"Internetas ir televizija",year:"2025",cats:["social"],a:"corn",b:"black",
+   about:"Socialinių tinklų vizualai interneto ir televizijos tiekėjui KIS.lt: planų pasiūlymai, sezoninės kampanijos, Black Friday ir šventiniai sveikinimai.",
+   works:[{t:"Pasiruoškite vėsiems vakarams",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-1.jpg"},
+     {t:"Kasdienybės palengvinimui",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-2.jpg"},
+     {t:"Savitarna",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-3.jpg"},
+     {t:"Black Friday",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-4.jpg"},
+     {t:"Nuo 4,90 €/mėn.",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-5.jpg"},
+     {t:"Planas „Optimalus“",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-6.jpg"},
+     {t:"Kalėdų stebuklai",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-7.jpg"},
+     {t:"Naujųjų metų sveikinimas",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-8.jpg"},
+     {t:"Ieškome studentų",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-9.jpg"},
+     {t:"Už pusę kainos",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-10.jpg"},
+     {t:"Žiūrėkite daugiau, mokėkite mažiau",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-11.jpg"},
+     {t:"Pamirškite laidus",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-12.jpg"},
+     {t:"Paskutinė galimybė",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-13.jpg"},
+     {t:"Pavasaris čia",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-14.jpg"},
+     {t:"Greitis ir kaina",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/kis-15.jpg"}]},
+  {id:"domusart",cover:true,name:"DomusART",field:"Baldų studija",year:"2026",cats:["branding","social"],a:"black",b:"mist",
+   about:"Rebrandingas baldų sprendimų studijai DomusART: vizualinio identiteto sistema, logotipas, spalvos, tipografija, nuotraukų stilistika ir socialinių tinklų turinys.",
+   works:[{t:"Vizualinis identitetas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-1.jpg"},
+     {t:"Turinys",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-2.jpg"},
+     {t:"Apie DomusART",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-3.jpg"},
+     {t:"Logotipas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-4.jpg"},
+     {t:"Logotipo spalvos",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-5.jpg"},
+     {t:"Prekės ženklo spalvos",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-6.jpg"},
+     {t:"Tipografija",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-7.jpg"},
+     {t:"Nuotraukų stilistika",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-8.jpg"},
+     {t:"Komunikacijos vizualai",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-9.jpg"},
+     {t:"Karuselinis įrašas",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-10.jpg"},
+     {t:"Informacinė karuselė",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-11.jpg"},
+     {t:"Reklaminiai vizualai",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-12.jpg"},
+     {t:"Informaciniai vizualai",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-13.jpg"},
+     {t:"Story pavyzdžiai",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/domusart-14.jpg"}]},
+  {id:"iderma",cover:true,name:"iDerma",field:"Dermatologijos klinika",year:"2025",cats:["branding","social","spauda"],a:"corn",b:"mist",
+   about:"Stiliaus vadovas dermatologijos klinikai iDerma: logotipo taisyklės, mėlynų ir smėlinių tonų paletė, tipografija, grafiniai elementai, socialinių tinklų įrašai ir prekės ženklo taikymas.",
+   works:[{t:"Stiliaus vadovas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-1.jpg"},
+     {t:"Logotipo saugos zona",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-2.jpg"},
+     {t:"Netaisyklingas naudojimas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-3.jpg"},
+     {t:"Prekės ženklo spalvos",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-4.jpg"},
+     {t:"Spalvų deriniai",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-5.jpg"},
+     {t:"Šriftas",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-6.jpg"},
+     {t:"Grafiniai elementai",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-7.jpg"},
+     {t:"Socialiniai tinklai I",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-8.jpg"},
+     {t:"Socialiniai tinklai II",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-9.jpg"},
+     {t:"Socialiniai tinklai III",k:"Socialiniai",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-10.jpg"},
+     {t:"Vizitinės kortelės",k:"Spauda",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-11.jpg"},
+     {t:"Lauko reklama",k:"Spauda",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-12.jpg"},
+     {t:"Kosmetinė",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-13.jpg"},
+     {t:"Marškinėliai",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-14.jpg"},
+     {t:"Gertuvės",k:"Branding",d:"Brandbookas · 16:9",a:1.78,img:"img/iderma-15.jpg"}]},
+  {id:"circlek",name:"Circle K",field:"Degalinių tinklas",year:"2025–2026",cats:["social"],a:"black",b:"pear",
+   about:"Socialinių tinklų komunikacija degalinių tinklui Circle K: degalų akcijos programėlėje, plovyklos pasiūlymai, maisto ir gėrimų kampanijos, sezoniniai ir partnerių įrašai.",
+   works:[{t:"Mažiau už degalus",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-1.jpg"},
+     {t:"Savaitgalis su −10 ct/l",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-2.jpg"},
+     {t:"Po plovimo – daugiau nei švara",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-3.jpg"},
+     {t:"Hot Wheels laukia tavęs",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-4.jpg"},
+     {t:"Ką pasirinktum tu?",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-5.jpg"},
+     {t:"Kuo daugiau, tuo maloniau",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-6.jpg"},
+     {t:"Kai karšta – pasiimk abu",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-7.jpg"},
+     {t:"Karšta meniu naujiena",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-8.jpg"},
+     {t:"Kava ir KIT KAT",k:"Socialiniai",d:"1080 × 1350",a:.8,img:"img/circlek-9.jpg"},
+     {t:"Saldžios akimirkos",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-10.jpg"},
+     {t:"2 Monster už 3 €",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-11.jpg"},
+     {t:"Greitas sprendimas pietums",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-12.jpg"},
+     {t:"Kuris kąsnis bus pirmas?",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-13.jpg"},
+     {t:"Melagių diena",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-14.jpg"},
+     {t:"Kavos pertrauka",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-15.jpg"},
+     {t:"Gesink alkį čia ir dabar",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-16.jpg"},
+     {t:"Plovyklos antradienis",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-17.jpg"},
+     {t:"Naujųjų metų pažadai",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-18.jpg"},
+     {t:"Aktyvuoji. Prisipili. Sutaupai.",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-19.jpg"},
+     {t:"Dovanų kortelės",k:"Socialiniai",d:"1080 × 1080",a:1,img:"img/circlek-20.jpg"}]},
+  {id:"zana",name:"Žana",field:"Indai ir stalo serviravimas",year:"2026",cats:["social"],a:"mist",b:"corn",
+   about:"Socialinių tinklų turinys namų ir virtuvės prekių parduotuvei ŽANA: karuseliniai kolekcijų pristatymai, sezoninių išpardavimų įrašai ir reklamos.",
+   works:[{t:"Krištolui −20 %",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p1.jpg"},
+     {t:"Viskam −20 %",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p2.jpg"},
+     {t:"Keramikos kolekcija",k:"Socialiniai",d:"Karuselė · 3 skaidrės",a:1,img:"img/zana-1-1.jpg",set:["img/zana-1-1.jpg","img/zana-1-2.jpg","img/zana-1-3.jpg"]},
+     {t:"Krištolas ir mėlyna",k:"Socialiniai",d:"Karuselė · 3 skaidrės",a:1,img:"img/zana-3-1.jpg",set:["img/zana-3-1.jpg","img/zana-3-2.jpg","img/zana-3-3.jpg"]},
+     {t:"Vasaros ledai",k:"Socialiniai",d:"Karuselė · 5 skaidrės",a:1,img:"img/zana-4-1.jpg",set:["img/zana-4-1.jpg","img/zana-4-2.jpg","img/zana-4-3.jpg","img/zana-4-4.jpg","img/zana-4-5.jpg"]},
+     {t:"Stiklo taurės",k:"Socialiniai",d:"Karuselė · 3 skaidrės",a:1,img:"img/zana-2-1.jpg",set:["img/zana-2-1.jpg","img/zana-2-2.jpg","img/zana-2-3.jpg"]},
+     {t:"Kada jei ne dabar?",k:"Socialiniai",d:"Įrašas · 1080 × 1080",a:1,img:"img/zana-p3.jpg"},
+     {t:"Finalinis išpardavimas iki −60 %",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p4.jpg"},
+     {t:"Kodas FINAL −10 %",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p5.jpg"},
+     {t:"Paskutinė galimybė",k:"Socialiniai",d:"Įrašas · 1080 × 1080",a:1,img:"img/zana-p6.jpg"},
+     {t:"Atgal į ritmą −20 %",k:"Socialiniai",d:"Įrašas · 1080 × 1080",a:1,img:"img/zana-p7.jpg"},
+     {t:"Atraskite naujus skonius",k:"Socialiniai",d:"Įrašas · 1080 × 1080",a:1,img:"img/zana-p8.jpg"},
+     {t:"Brabantia −25 %, gaminimas",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p9.jpg"},
+     {t:"Brabantia −25 %, tvarka",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p10.jpg"},
+     {t:"Maisto nešvaistymo diena",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p11.jpg"},
+     {t:"Maisto nešvaistymo diena, II",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p12.jpg"},
+     {t:"Kepimo indai",k:"Socialiniai",d:"Karuselė · 4 skaidrės",a:1,img:"img/zana-5-1.jpg",set:["img/zana-5-1.jpg","img/zana-5-2.jpg","img/zana-5-3.jpg","img/zana-5-4.jpg"]},
+     {t:"Sveikiname visus bosus",k:"Socialiniai",d:"Reklama · 1080 × 1080",a:1,img:"img/zana-p13.jpg"}]},
+  {id:"kids4kids",cover:true,name:"Kids4Kids",field:"Labdaros organizacija",year:"2025",cats:["branding"],a:"corn",b:"pear",
+   about:"Vizualinis identitetas Belgijos ne pelno organizacijai, kurios veikla skirta vaikams. Brandingas kalba dviem auditorijoms: išlaiko vaikišką žaismingumą, bet yra pakankamai brandus ir patikimas suaugusiesiems, kuriems skirta didesnė komunikacijos dalis. Sistemą sudaro logotipas ir ženklas, kilpos formos grafinis elementas, spalvų paletė ir tipografija.",
+   works:[{t:"Brand guidelines",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-1.jpg"},
+     {t:"Brand overview",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-2.jpg"},
+     {t:"Vizija ir misija",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-3.jpg"},
+     {t:"Tone of voice",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-4.jpg"},
+     {t:"Logotipas",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-5.jpg"},
+     {t:"Brand mark",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-6.jpg"},
+     {t:"Logotipo naudojimas",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-7.jpg"},
+     {t:"Saugos zona",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-8.jpg"},
+     {t:"Netaisyklingas naudojimas",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-9.jpg"},
+     {t:"Grafinio elemento idėja",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-10.jpg"},
+     {t:"Grafiniai elementai",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-11.jpg"},
+     {t:"Spalvų paletė",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-12.jpg"},
+     {t:"Šriftai",k:"Branding",d:"Brandbookas · A4",a:1.414,img:"img/k4k-13.jpg"}]},
+  {id:"vamos",cover:true,name:"Vamos Academy",field:"Teniso akademija",year:"2025",cats:["branding"],a:"black",b:"pear",
+   about:"Logotipo sukūrimas teniso akademijai Vamos Academy.",
+   works:[{t:"Logotipas ir trademark ženklas",k:"Branding",d:"Pristatymas",a:1.07,img:"img/vamos-k1.jpg"},
+     {t:"Logotipo naudojimo variacijos",k:"Branding",d:"Pristatymas",a:1.52,img:"img/vamos-k2.jpg"}]}
+];
+
+/* ===== pagalbinės ===== */
+const $=s=>document.querySelector(s);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fine=matchMedia("(hover:hover) and (pointer:fine)").matches;
+/* Video skiltis – ne klientas, atskiras puslapis */
+const VIDEOS={id:"video",section:true,name:"Video",field:"Video",year:"",cats:[],a:"black",b:"pear",
+  about:"",
+  works:[{t:"Sporto salė",k:"Video",d:"9:16 · 22 s",a:.5625,img:"img/video-gym.jpg",vid:"video/gym.mp4"},
+    {t:"Kremai",k:"Video",d:"9:16 · 16 s",a:.5643,img:"img/video-kremai.jpg",vid:"video/kremai.mp4"},
+    {t:"Skaters.lt – viskas, ko reikia",k:"Video",d:"16:9 · 10 s",a:1.778,img:"img/video-skate.jpg",vid:"video/skate.mp4"},
+    {t:"Tenisas",k:"Video",d:"16:9 · 24 s",a:1.778,img:"img/video-tenisas.jpg",vid:"video/tenisas.mp4"}]};
+const num=c=>String(CLIENTS.indexOf(c)+1).padStart(2,"0");
+const cats=c=>c.cats.map(k=>CATS[k]).join(", ");
+const plural=(n,one,few,many)=>{const t=n%10,h=n%100;return (h>10&&h<20)||t===0?many:t===1?one:few;};
+const inkOn=hex=>hex===PAL.black?PAL.canvas:PAL.black;
+/* cover:true – erdvėje rodomas tik pirmas darbas (brandbookų viršelis), kliento puslapyje – visi */
+const ITEMS=[];CLIENTS.forEach(c=>c.works.forEach((w,j)=>{if(!c.cover||j===0)ITEMS.push({c,w,j});}));
+VIDEOS.works.forEach((w,j)=>ITEMS.push({c:VIDEOS,w,j}));
+const WORKS=CLIENTS.reduce((n,c)=>n+c.works.length,0);
+const N=ITEMS.length;
+$("#stats").textContent=`${CLIENTS.length} ${plural(CLIENTS.length,"klientas","klientai","klientų")} · ${WORKS} ${plural(WORKS,"darbas","darbai","darbų")} · ${VIDEOS.works.length} video`;
+
+/* laikinas paveikslėlis kiekvienam darbui */
+function makeArt(c,w,j){
+  const W=640,H=Math.round(W/w.a),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const x=cv.getContext("2d");
+  const bg=PAL[j%2?c.b:c.a],fg=PAL[j%2?c.a:c.b];
+  x.fillStyle=bg;x.fillRect(0,0,W,H);x.fillStyle=fg;
+  const m=Math.min(W,H),style=(CLIENTS.indexOf(c)+j)%6;
+  if(style===0){x.beginPath();x.arc(W*.5,H*.52,m*.32,0,7);x.fill();}
+  if(style===1){for(let y=H*.18;y<H*.86;y+=H/14)x.fillRect(0,y,W,H/30);}
+  if(style===2){const s=m*.2;for(let i=0;i<3;i++)for(let k=0;k<3;k++)if((i+k)%2===0)x.fillRect(W*.5-s*1.5+i*s,H*.52-s*1.5+k*s,s,s);}
+  if(style===3){x.font=`800 ${Math.round(Math.min(H*.78,W*.9))}px Archivo, Arial, sans-serif`;x.textBaseline="alphabetic";x.fillText(c.name[0],W*.06,H*.84);}
+  if(style===4){x.fillRect(W*.5,0,W*.5,H);x.fillStyle=bg;x.beginPath();x.arc(W*.5,H*.5,m*.22,0,7);x.fill();}
+  if(style===5){x.beginPath();x.moveTo(0,H);x.arc(0,H,m*.7,-Math.PI/2,0);x.fill();x.beginPath();x.moveTo(W,0);x.arc(W,0,m*.45,Math.PI/2,Math.PI);x.fill();}
+  x.fillStyle=inkOn(bg);
+  x.font="600 22px Inter, Arial, sans-serif";x.textBaseline="top";
+  x.fillText(c.name.toUpperCase(),28,26);
+  x.textAlign="right";x.fillText(c.year,W-28,26);x.textAlign="left";
+  x.font="800 34px Archivo, Arial, sans-serif";x.textBaseline="bottom";x.fillText(w.t,28,H-28,W-56);
+  x.strokeStyle="rgba(0,0,0,.08)";x.lineWidth=2;x.strokeRect(1,1,W-2,H-2);
+  return cv;
+}
+
+/* ===== erdvė ===== */
+let gl=null;
+const S={mode:"ring",spin:0,spinT:0,lastInput:0,hover:null,ndc:{x:9,y:9},mx:0,my:0,tmx:0,tmy:0,el:.17,dist:20,active:true,down:null,vel:0};
+const TAU=Math.PI*2;
+
+function initGL(){
+  if(!window.THREE)return false;
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({canvas:$("#gl"),antialias:true,alpha:true});}catch(e){return false;}
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(30,1,.1,200);
+  const tilt=new THREE.Group(),spinY=new THREE.Group(),spinZ=new THREE.Group();
+  scene.add(tilt);tilt.add(spinY);spinY.add(spinZ);
+  const aniso=renderer.capabilities.getMaxAnisotropy();
+  const vert="varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+  const frag=`uniform sampler2D map;uniform float uGray;uniform float uOpacity;uniform vec3 uBg;varying vec2 vUv;
+    void main(){vec2 uv=gl_FrontFacing?vUv:vec2(1.-vUv.x,vUv.y);vec4 c=texture2D(map,uv);
+    float g=dot(c.rgb,vec3(.299,.587,.114));vec3 col=mix(c.rgb,vec3(g),uGray);
+    if(!gl_FrontFacing)col=mix(col,uBg,.45);gl_FragColor=vec4(col,uOpacity);}`;
+  const meshes=ITEMS.map((it,i)=>{
+    const cv=makeArt(it.c,it.w,it.j);it.canvas=cv;
+    const tex=new THREE.CanvasTexture(cv);tex.anisotropy=aniso;
+    const w=1.45*Math.sqrt(it.w.a),h=1.45/Math.sqrt(it.w.a);
+    const mat=new THREE.ShaderMaterial({vertexShader:vert,fragmentShader:frag,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+      uniforms:{map:{value:tex},uGray:{value:1},uOpacity:{value:1},uBg:{value:new THREE.Color(1,1,1)}}});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+    if(it.w.img)new THREE.TextureLoader().load(it.w.img,t=>{t.anisotropy=aniso;mat.uniforms.map.value=t;});
+    m.userData={i,it,p:new THREE.Vector3(),q:new THREE.Quaternion(),fp:new THREE.Vector3(),fq:new THREE.Quaternion(),tp:new THREE.Vector3(),tq:new THREE.Quaternion(),s:1,fs:1,ts:1,t0:0,dur:0,lift:.6+((i*37)%10)/10,h:0};
+    spinZ.add(m);return m;
+  });
+  gl={renderer,scene,camera,tilt,spinY,spinZ,meshes,ray:new THREE.Raycaster(),v:new THREE.Vector3(),n:new THREE.Vector3()};
+  setMode("ring",true);applyTheme();
+  return true;
+}
+
+/* išdėstymai */
+const rj=i=>((Math.sin(i*12.9898)*43758.5453)%1+1)%1;
+const E=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z));
+const LAYOUT={
+  ring(){const R=7.2;return ITEMS.map((_,i)=>{const t=i/N*TAU,r=R+(rj(i)-.5)*1.6;return{p:new THREE.Vector3(r*Math.sin(t),(rj(i+7)-.5)*.9,r*Math.cos(t)),q:E(0,t+(rj(i+3)-.5)*.35,0),s:1.45};});},
+  cylinder(){const R=4.3,step=TAU/12.5;return ITEMS.map((_,i)=>{const t=i*step;return{p:new THREE.Vector3(R*Math.sin(t),(i-(N-1)/2)*.2,R*Math.cos(t)),q:E(0,t,0)};});},
+  sphere(){const R=4.8,gold=Math.PI*(3-Math.sqrt(5)),d=new THREE.Object3D();
+    return ITEMS.map((_,i)=>{const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),f=i*gold;const p=new THREE.Vector3(Math.cos(f)*r*R,y*R,Math.sin(f)*r*R);
+      d.position.copy(p);d.lookAt(p.clone().multiplyScalar(2));return{p,q:d.quaternion.clone()};});}
+};
+function setMode(mode,instant){
+  S.mode=mode;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+  if(!gl)return;const T=LAYOUT[mode](),now=performance.now();
+  gl.meshes.forEach((m,i)=>{const u=m.userData;u.fp.copy(u.p);u.fq.copy(u.q);u.tp.copy(T[i].p);u.tq.copy(T[i].q);u.fs=u.s;u.ts=T[i].s||1;
+    if(instant||reduce){u.p.copy(u.tp);u.q.copy(u.tq);u.s=u.ts;u.dur=0;}else{u.t0=now+i*14;u.dur=1500;}});
+}
+
+function resize(){
+  const W=innerWidth,H=innerHeight;
+  const hh=$("#top").getBoundingClientRect().height,fh=$("#bottom").getBoundingClientRect().height+14;
+  document.documentElement.style.setProperty("--hh",hh+"px");document.documentElement.style.setProperty("--fh",fh+"px");
+  if(!gl)return;
+  gl.renderer.setSize(W,H,false);
+  const cam=gl.camera,t=Math.tan(cam.fov*Math.PI/360),availH=Math.max(H-hh-fh,H*.4);
+  cam.aspect=W/H;
+  S.dist=Math.max(7.9/(t*W/H),6.2/(t*availH/H));
+  cam.setViewOffset(W,H,0,-(hh-fh)/2,W,H);cam.updateProjectionMatrix();
+}
+
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!gl||!S.active)return;
+  const {camera,meshes,tilt,spinY,spinZ,v,n}=gl;
+  if(!reduce&&!S.hover&&!S.down&&now-S.lastInput>2200)S.spinT+=.0011;
+  S.spin+=(S.spinT-S.spin)*(reduce?1:.075);
+  S.mx+=(S.tmx-S.mx)*.05;S.my+=(S.tmy-S.my)*.05;
+  const elT={ring:.17,cylinder:.12,sphere:.08}[S.mode];S.el+=(elT-S.el)*.05;
+  spinY.rotation.y=S.spin;
+  tilt.rotation.x=S.my*.1;tilt.rotation.y=S.mx*.14;
+  camera.position.set(0,Math.sin(S.el)*S.dist,Math.cos(S.el)*S.dist);camera.lookAt(0,0,0);
+  meshes.forEach(m=>{const u=m.userData;
+    if(u.dur){const k=clamp((now-u.t0)/u.dur,0,1),e=ease(k);u.p.lerpVectors(u.fp,u.tp,e);u.p.y+=Math.sin(Math.PI*e)*u.lift*1.4;u.q.copy(u.fq).slerp(u.tq,e);u.s=u.fs+(u.ts-u.fs)*e;if(k>=1)u.dur=0;}
+    u.h+=((m===S.hover?1:0)-u.h)*(reduce?1:.13);
+    n.set(0,0,1).applyQuaternion(u.q);
+    m.position.copy(u.p).addScaledVector(n,u.h*1.15*u.s);m.quaternion.copy(u.q);m.scale.setScalar(u.s*(1+u.h*.16));
+    m.updateMatrixWorld();v.setFromMatrixPosition(m.matrixWorld);
+    let op=clamp(.22+(v.z+6)/11,.14,1);if(S.hover&&m!==S.hover)op*=.6;
+    m.material.uniforms.uOpacity.value=Math.max(op,u.h);m.material.uniforms.uGray.value=1-u.h;
+  });
+  gl.renderer.render(gl.scene,camera);
+}
+
+/* pelė */
+function pick(){
+  if(!gl)return null;gl.ray.setFromCamera(S.ndc,gl.camera);
+  const hit=gl.ray.intersectObjects(gl.meshes,false).find(h=>h.object.material.uniforms.uOpacity.value>.35);
+  return hit?hit.object:null;
+}
+function showHover(m){
+  S.hover=m;const lab=$("#label"),dot=$("#dot");
+  $("#gl").classList.toggle("hovering",fine);
+  if(m&&fine){const {c,w}=m.userData.it;lab.innerHTML=`<span class="muted">KL–${num(c)} · ${c.year}</span><b>${c.name}</b><span>${w.t}</span>`;lab.style.opacity=1;dot.classList.add("big");}
+  else{lab.style.opacity=0;dot.classList.remove("big");}
+}
+const cv=$("#gl");
+cv.addEventListener("pointermove",e=>{
+  S.ndc.x=e.clientX/innerWidth*2-1;S.ndc.y=-(e.clientY/innerHeight)*2+1;S.tmx=S.ndc.x;S.tmy=-S.ndc.y;
+  if(fine){const d=$("#dot");d.style.opacity=1;d.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;
+    const l=$("#label");l.style.transform=`translate(${Math.min(e.clientX+40,innerWidth-270)}px,${Math.min(e.clientY+30,innerHeight-90)}px)`;}
+  if(S.down){const dx=e.clientX-S.down.x;if(Math.abs(dx)>5)S.down.moved=true;S.vel=dx-S.down.last;S.down.last=dx;S.spinT=S.down.spin+dx*.006;S.lastInput=performance.now();if(S.down.moved)showHover(null);return;}
+  if(fine)showHover(pick());
+});
+cv.addEventListener("pointerleave",()=>{$("#dot").style.opacity=0;if(!S.down)showHover(null);S.tmx=0;S.tmy=0;});
+cv.addEventListener("pointerdown",e=>{S.down={x:e.clientX,spin:S.spinT,moved:false,last:0};S.vel=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  S.ndc.x=e.clientX/innerWidth*2-1;S.ndc.y=-(e.clientY/innerHeight)*2+1;});
+cv.addEventListener("pointerup",()=>{const d=S.down;S.down=null;if(!d)return;
+  if(d.moved){S.spinT+=S.vel*.05;return;}
+  const m=pick();if(m)go(m.userData.it.c.id);
+});
+cv.addEventListener("wheel",e=>{e.preventDefault();S.spinT+=(e.deltaY+e.deltaX)*.0016;S.lastInput=performance.now();},{passive:false});
+
+/* valdikliai */
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+$("#navVideo").addEventListener("click",()=>go("video"));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.view==="list")go("sarasas");else{clearHash();route();}}));
+$("#home").addEventListener("click",()=>{clearHash();route();setMode("ring");});
+$("#contactBtn").addEventListener("click",()=>{const p=$("#contact");p.hidden=!p.hidden;$("#contactBtn").setAttribute("aria-expanded",String(!p.hidden));});
+addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if(!$("#detail").hidden){clearHash();route();}else{$("#contact").hidden=true;$("#contactBtn").setAttribute("aria-expanded","false");}return;}
+  if(!$("#detail").hidden||!$("#list").hidden)return;
+  if(e.key==="ArrowRight")S.spinT+=.35;if(e.key==="ArrowLeft")S.spinT-=.35;
+  const k={"1":"ring","2":"sphere","3":"cylinder"}[e.key];if(k)setMode(k);
+  S.lastInput=performance.now();
+});
+
+/* tema */
+function effectiveDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;}
+function applyTheme(){
+  const dark=effectiveDark();
+  document.querySelectorAll("[data-set-theme]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.setTheme==="dark")===dark)));
+  if(gl){const c=new THREE.Color(dark?"#111213":"#FBFBF8");gl.meshes.forEach(m=>m.material.uniforms.uBg.value.copy(c));}
+}
+document.querySelectorAll("[data-set-theme]").forEach(b=>b.addEventListener("click",()=>{document.documentElement.dataset.theme=b.dataset.setTheme;try{localStorage.setItem("theme",b.dataset.setTheme)}catch(_){}applyTheme();}));
+try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t;}catch(_){}
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTheme);}catch(_){}
+
+/* laikrodis */
+const fmt=new Intl.DateTimeFormat("lt-LT",{timeZone:"Europe/Vilnius",hour:"2-digit",minute:"2-digit"});
+const tick=()=>{$("#clock").textContent="Vilnius "+fmt.format(new Date());};tick();setInterval(tick,15000);
+
+/* sąrašas */
+function artURL(it){if(it.w.img)return it.w.img;if(!it.url){const c=it.canvas||makeArt(it.c,it.w,it.j);it.canvas=c;it.url=c.toDataURL("image/jpeg",.88);}return it.url;}
+function buildList(){
+  $("#rows").innerHTML=CLIENTS.map(c=>`<li><button class="lrow" type="button" data-id="${c.id}">
+    <span class="n">${num(c)}</span><span class="nm">${c.name}</span><span class="cats muted">${cats(c)}</span><span class="y">${c.year}</span><span class="c">${c.works.length} d.</span></button></li>`).join("")+`<li><button class="lrow" type="button" data-id="video">
+    <span class="n">▶</span><span class="nm">Video</span><span class="cats muted">skiltis</span><span class="y"></span><span class="c">${VIDEOS.works.length} v.</span></button></li>`;
+}
+$("#rows").addEventListener("click",e=>{const r=e.target.closest(".lrow");if(r)go(r.dataset.id);});
+$("#rows").addEventListener("pointerover",e=>{const r=e.target.closest(".lrow"),p=$("#peek");if(!r||!fine){p.style.opacity=0;return;}
+  const it=ITEMS.find(x=>x.c.id===r.dataset.id);$("#peekImg").src=artURL(it);p.style.opacity=1;});
+$("#list").addEventListener("pointermove",e=>{if(fine)$("#peek").style.transform=`translate(${Math.min(e.clientX+30,innerWidth-240)}px,${Math.max(e.clientY-90,10)}px)`;});
+$("#list").addEventListener("pointerleave",()=>{$("#peek").style.opacity=0;});
+
+/* kliento puslapis */
+let stripDrag=null;
+addEventListener("pointermove",e=>{if(stripDrag)stripDrag.el.scrollLeft=stripDrag.s-(e.clientX-stripDrag.x);});
+addEventListener("pointerup",()=>{if(stripDrag){stripDrag.el.classList.remove("dragging");stripDrag=null;}});
+function openDetail(c){
+  const i=CLIENTS.indexOf(c),prev=CLIENTS[(i-1+CLIENTS.length)%CLIENTS.length],next=CLIENTS[(i+1)%CLIENTS.length];
+  const items=c.works.map((w,j)=>ITEMS.find(x=>x.c===c&&x.j===j)||{c,w,j}),d=$("#detail"),wasOpen=!d.hidden;
+  d.innerHTML=`<div class="d-meta gut"><button id="dBack" type="button">← atgal</button><span class="mid muted">${c.section?"skiltis":`KL–${num(c)} / ${String(CLIENTS.length).padStart(2,"0")}`}</span><span class="mid muted">${c.section?`${c.works.length} video`:c.field}</span>
+      <span class="end">${c.section?"":`<button type="button" data-go="${prev.id}">ankstesnis</button>, <button type="button" data-go="${next.id}">kitas →</button>`}</span></div>
+    <hr class="rule"><div class="d-head gut"><h2 class="d-name" id="d-title">${c.name}</h2>
+      <div class="d-box">
+      ${c.about?`<p>${c.about}</p>`:""}<span class="muted">${c.section?"spausk, kad paleistum · tempk į šoną →":"tempk darbus į šoną →"}</span></div></div><hr class="rule">
+    <div class="strip gut" id="strip">${items.map((it,k)=>`<figure>${it.w.set?`<div class="set" style="--n:${it.w.set.length}">${it.w.set.map((u,q)=>`<img src="${u}" alt="${it.w.t}, ${q+1} skaidrė" style="aspect-ratio:${it.w.a}" draggable="false">`).join("")}</div>`:it.w.vid?`<video src="${it.w.vid}" poster="${it.w.img}" controls playsinline preload="none" style="aspect-ratio:${it.w.a}" aria-label="${it.w.t}"></video>`:`<img src="${artURL(it)}" alt="${it.w.t}" style="aspect-ratio:${it.w.a}" draggable="false">`}
+      <figcaption><span class="muted">${String(k+1).padStart(2,"0")}</span><b>${it.w.t}</b><span class="muted">${it.w.k} · ${it.w.d}</span></figcaption></figure>`).join("")}</div>`;
+  d.hidden=false;d.scrollTop=0;S.active=false;showHover(null);$("#dot").style.opacity=0;
+  $("#dBack").addEventListener("click",()=>{clearHash();route();});
+  d.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
+  const st=$("#strip");
+  st.addEventListener("wheel",e=>{if(innerWidth<=760||st.scrollWidth<=st.clientWidth)return;if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){const before=st.scrollLeft;st.scrollLeft+=e.deltaY;if(st.scrollLeft!==before)e.preventDefault();}},{passive:false});
+  st.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||innerWidth<=760||e.target.closest("video"))return;stripDrag={el:st,x:e.clientX,s:st.scrollLeft};st.classList.add("dragging");});
+  $("#dBack").focus({preventScroll:true});
+  if(!reduce&&!wasOpen)d.animate([{clipPath:"inset(100% 0 0 0)"},{clipPath:"inset(0 0 0 0)"}],{duration:700,easing:"cubic-bezier(.7,0,.2,1)"});
+}
+function closeDetail(){
+  const d=$("#detail");if(d.hidden)return;
+  const done=()=>{d.querySelectorAll("video").forEach(v=>v.pause());d.hidden=true;d.innerHTML="";S.active=$("#list").hidden&&!!gl;};
+  if(reduce)return done();
+  d.animate([{clipPath:"inset(0 0 0 0)"},{clipPath:"inset(0 0 100% 0)"}],{duration:550,easing:"cubic-bezier(.7,0,.2,1)"}).onfinish=done;
+}
+
+/* maršrutai */
+function clearHash(){try{history.replaceState(null,"",location.pathname+location.search)}catch(_){location.hash="";}}
+function setView(v){
+  const list=v==="list"||!gl;
+  $("#list").hidden=!list;document.body.classList.toggle("listview",list);$("#gl").style.visibility=list?"hidden":"visible";$("#modes").style.visibility=list?"hidden":"visible";
+  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.view==="list")===list)));
+  S.active=!list&&$("#detail").hidden;showHover(null);$("#peek").style.opacity=0;
+}
+let curKey=null;
+function go(h){location.hash=h;route();}
+function route(){
+  if(location.hash===curKey)return;curKey=location.hash;
+  const h=location.hash.slice(1),c=h==="video"?VIDEOS:CLIENTS.find(x=>x.id===h);
+  if(c){openDetail(c);return;}
+  closeDetail();setView(h==="sarasas"?"list":"space");
+}
+addEventListener("hashchange",route);
+addEventListener("resize",resize);
+
+/* paleidimas */
+(async()=>{
+  try{await Promise.race([Promise.all([document.fonts.load("800 40px Archivo"),document.fonts.load("600 20px Inter"),document.fonts.load("600 30px Caveat")]),new Promise(r=>setTimeout(r,2500))]);}catch(_){}
+  buildList();
+  const ok=initGL();
+  if(!ok){$("#fallback").hidden=false;document.querySelector('[data-view="space"]').disabled=true;}
+  resize();route();requestAnimationFrame(frame);
+  if(document.fonts)document.fonts.ready.then(resize);
+})();
+</script>
